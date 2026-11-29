@@ -1,125 +1,163 @@
-import requests
-
-from pathlib import Path
-from io import BytesIO
+"""Download images from image_url when needed, validate them, and build split records."""
 from collections import Counter
+from io import BytesIO
+from pathlib import Path
+import math
+import os
+import tempfile
+
+import requests
 from PIL import Image, UnidentifiedImageError
 
+from common import DEFAULT_DATA_DIR, resolve_image_path, write_json
 
-# --------------------------------------------------
-# 1. Project paths
-# --------------------------------------------------
-DATA_DIR = Path("../../data")
-IMAGE_DIR = DATA_DIR / "images"
 
-# --------------------------------------------------
-# 2. Validate and download one image
-# --------------------------------------------------
+def _has_value(value):
+    if value is None:
+        return False
+    if isinstance(value, float) and math.isnan(value):
+        return False
+    return bool(str(value).strip())
 
-def validate_and_download(item, output_dir, session):
 
-    image_url = item.get("image_url", "").strip()
-    category = item.get("class_label", "").strip()
-
-    if not image_url:
-        return None, "Missing image URL"
-
+def validate_image_bytes(image_bytes):
+    """Return (valid, reason) after checking image structure and full decoding."""
     try:
-        response = session.get(
-            image_url,
-            timeout=20
-        )
-
-        response.raise_for_status()
-
-        image_bytes = response.content
-
-        # Validate image content in memory
         with Image.open(BytesIO(image_bytes)) as image:
             image.verify()
-
-        # Reopen and fully decode the image
         with Image.open(BytesIO(image_bytes)) as image:
             image.load()
-
-        # Save only after successful validation
-        original_path = Path(item.get("image_path", ""))
-        filename = original_path.name
-
-        if not filename:
-            return None, "Missing image filename"
-
-        local_path = output_dir / filename
-
-        with open(local_path, "wb") as image_file:
-            image_file.write(image_bytes)
-
-        return {
-            "image_path": str(local_path.relative_to(DATA_DIR)),
-            "image_url": image_url,
-            "class_label": category,
-            "label_idx": item["label_idx"]
-        }, None
-
-    except (
-        requests.RequestException,
-        OSError,
-        ValueError,
-        UnidentifiedImageError
-    ) as error:
-
-        return None, str(error)
+        return True, None
+    except (OSError, ValueError, UnidentifiedImageError) as exc:
+        return False, f"invalid_image: {exc}"
 
 
-# --------------------------------------------------
-# 3. Process dataset and return downloaded records
-# --------------------------------------------------
+def validate_local_image(path):
+    """Check an already-downloaded local image."""
+    path = Path(path)
+    if not path.is_file():
+        return False, "missing_file"
+    try:
+        with Image.open(path) as image:
+            image.verify()
+        with Image.open(path) as image:
+            image.load()
+        return True, None
+    except (OSError, ValueError, UnidentifiedImageError) as exc:
+        return False, f"unreadable_local_image: {exc}"
 
-def process_split(filtered_data, folder_name, limit=None):
 
-    data_to_process = filtered_data[:limit] if limit is not None else filtered_data
+def download_and_validate_image(image_url, destination, session, timeout=(10, 30)):
+    """Download image_url, validate bytes, then atomically save to destination."""
+    try:
+        response = session.get(image_url, timeout=timeout)
+        response.raise_for_status()
+        image_bytes = response.content
+        if not image_bytes:
+            return False, "empty_response"
 
-    output_dir = IMAGE_DIR / folder_name
-    output_dir.mkdir(parents=True, exist_ok=True)
+        ok, reason = validate_image_bytes(image_bytes)
+        if not ok:
+            return False, reason
 
-    downloaded_records = []
-    dropped_counts = Counter()
+        destination = Path(destination)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        # Write to a temporary file in the destination folder, then atomically replace.
+        fd, temp_name = tempfile.mkstemp(
+            prefix=f".{destination.stem}_", suffix=destination.suffix,
+            dir=str(destination.parent)
+        )
+        try:
+            with os.fdopen(fd, "wb") as image_file:
+                image_file.write(image_bytes)
+            os.replace(temp_name, destination)
+        finally:
+            if os.path.exists(temp_name):
+                os.remove(temp_name)
+        return True, None
 
-    print(f"\nProcessing dataset -> {output_dir}")
-    print(f"Records to process: {len(data_to_process)} (out of {len(filtered_data)})")
+    except requests.RequestException as exc:
+        return False, f"download_failed: {exc}"
+    except OSError as exc:
+        return False, f"file_write_failed: {exc}"
+
+
+def process_split(filtered_data, folder_name, limit=None, data_root=DEFAULT_DATA_DIR,
+                  report_dir=None, verbose_every=500, timeout=(10, 30)):
+    """Ensure each record has a valid local image, downloading from image_url if needed.
+
+    limit=None processes all filtered records. A positive integer processes only
+    the first N records (quick-test mode).
+    """
+    if limit is not None and (not isinstance(limit, int) or isinstance(limit, bool) or limit < 1):
+        raise ValueError("limit must be None or a positive integer")
+
+    rows = list(filtered_data if limit is None else filtered_data[:limit])
+    data_root = Path(data_root)
+    valid, dropped = [], Counter()
+    dropped_examples = []
+
+    print(
+        f"\\nProcessing {folder_name}: {len(rows)} records"
+        + (f" (limited from {len(filtered_data)})" if limit is not None else " (all records)")
+    )
 
     with requests.Session() as session:
-        session.headers.update({
-            "User-Agent": "Mozilla/5.0"
-        })
+        session.headers.update({"User-Agent": "Mozilla/5.0 (compatible; dataset-image-validator/1.0)"})
 
-        for index, item in enumerate(data_to_process, start=1):
+        for index, row in enumerate(rows, start=1):
+            image_path = row.get("image_path")
+            image_url = row.get("image_url")
 
-            record, error = validate_and_download(
-                item,
-                output_dir,
-                session
-            )
-
-            if record:
-                downloaded_records.append(record)
+            if not _has_value(image_path):
+                ok, reason = False, "missing_image_path"
+                destination = None
             else:
-                category = item.get("class_label", "Unknown")
-                dropped_counts[category] += 1
-                print(f"Skipped {index}: {category} | {error}")
+                destination = resolve_image_path(str(image_path), data_root)
 
-            if index % 100 == 0:
-                print(f"Processed {index}/{len(data_to_process)}")
+                # The source of truth is image_url. Download and validate it before
+                # accepting the record, even if a local file already exists.
+                if not _has_value(image_url):
+                    ok, reason = False, "missing_image_url"
+                else:
+                    ok, reason = download_and_validate_image(
+                        str(image_url).strip(), destination, session, timeout=timeout
+                    )
+                    if ok:
+                        ok, reason = validate_local_image(destination)
 
-    # Summary
-    print(f"\n========== {folder_name.upper()} DOWNLOAD REPORT ==========")
-    print("Total processed records:", len(data_to_process))
-    print("Successfully downloaded:", len(downloaded_records))
-    print("Failed records:", sum(dropped_counts.values()))
+            if ok:
+                # Preserve all metadata; normalize image_path to the project-relative
+                # path already supplied by the source manifest.
+                valid.append(dict(row))
+            else:
+                label = str(row.get("class_label", "unknown"))
+                dropped[label] += 1
+                dropped_examples.append({
+                    "image_path": image_path,
+                    "image_url": image_url,
+                    "class_label": label,
+                    "reason": reason,
+                })
 
-    print("\nFailed images per class:")
-    for category, count in sorted(dropped_counts.items()):
-        print(f"{category}: {count}")
-    print("==============================================")
+            if verbose_every and (index % verbose_every == 0 or index == len(rows)):
+                print(
+                    f"  Processed {index}/{len(rows)}; "
+                    f"valid={len(valid)}; dropped={sum(dropped.values())}"
+                )
 
-    return downloaded_records
+    report = {
+        "split": folder_name,
+        "records_considered": len(rows),
+        "records_available_after_filter": len(filtered_data),
+        "valid_records": len(valid),
+        "dropped_records": sum(dropped.values()),
+        "dropped_per_class": dict(sorted(dropped.items())),
+        "dropped_examples": dropped_examples,
+        "limit": limit,
+    }
+    if report_dir:
+        write_json(Path(report_dir) / f"{folder_name}_validation_report.json", report)
+
+    print(f"{folder_name}: valid={len(valid)}, dropped={sum(dropped.values())}")
+    return valid

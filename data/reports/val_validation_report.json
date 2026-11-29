@@ -1,0 +1,10 @@
+{
+  "split": "val",
+  "records_considered": 20,
+  "records_available_after_filter": 5000,
+  "valid_records": 20,
+  "dropped_records": 0,
+  "dropped_per_class": {},
+  "dropped_examples": [],
+  "limit": 20
+}

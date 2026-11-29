@@ -1,198 +1,176 @@
-import json
-import pandas as pd
-import numpy as np
-import matplotlib.pyplot as plt
-import seaborn as sns
+"""Robust EDA generated from the final split manifests.
 
+Handles quick-test manifests where one or more splits contain zero rows.
+An empty class-count table is reported clearly instead of crashing pandas plotting.
+"""
 from pathlib import Path
+import warnings
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 from PIL import Image
 
-
-# --------------------------------------------------
-# 1. Project Paths
-# --------------------------------------------------
+from common import DEFAULT_DATA_DIR, DEFAULT_SPLIT_DIR
 
 
-DATA_DIR = Path("../../data")
-SPLIT_DIR = DATA_DIR / "splits"
-
-EDA_OUT_DIR = DATA_DIR / "reports" / "eda"
-
-EDA_OUT_DIR.mkdir(parents=True, exist_ok=True)
-
-
-# --------------------------------------------------
-# 2. Load All Splits
-# --------------------------------------------------
-
-def load_splits(split_dir=SPLIT_DIR):
-    splits = {}
-    for name in ["train", "val", "test"]:
-        csv_path = Path(split_dir) / f"{name}.csv"
-        if csv_path.exists():
-            splits[name] = pd.read_csv(csv_path)
-            print(f"{name.upper()}: {len(splits[name])} rows | {splits[name]['class_label'].nunique()} classes")
-    return splits
+def _read_split_csv(path, split_name):
+    """Read a split manifest and validate the columns required by EDA."""
+    if not path.exists():
+        raise FileNotFoundError(
+            f"Missing {split_name} manifest: {path}. "
+            "Run manifest generation before running EDA."
+        )
+    df = pd.read_csv(path)
+    required = {"class_label", "image_path"}
+    missing = required - set(df.columns)
+    if missing:
+        raise ValueError(
+            f"{path} is missing required columns: {sorted(missing)}. "
+            f"Found columns: {list(df.columns)}"
+        )
+    return df
 
 
-# --------------------------------------------------
-# 3. Class Counts per Split (Bar Chart)
-# --------------------------------------------------
+def run_eda(
+    split_dir=DEFAULT_SPLIT_DIR,
+    image_root=DEFAULT_DATA_DIR,
+    output_dir=None,
+    sample_per_class=5,
+    seed=42,
+):
+    split_dir = Path(split_dir)
+    image_root = Path(image_root)
+    output_dir = Path(output_dir or (image_root / "reports" / "eda"))
+    output_dir.mkdir(parents=True, exist_ok=True)
 
-def plot_class_distribution(splits, save_dir=EDA_OUT_DIR):
-    counts_df = pd.concat([
-        df.assign(split=name) for name, df in splits.items()
-    ], ignore_index=True)
+    splits = {
+        split: _read_split_csv(split_dir / f"{split}.csv", split)
+        for split in ("train", "val", "test")
+    }
 
-    plt.figure(figsize=(14, 6))
-    sns.countplot(data=counts_df, x="class_label", hue="split")
-    plt.xticks(rotation=45, ha="right")
-    plt.title("Class Distribution Across Train / Val / Test Splits")
-    plt.xlabel("Class Label")
-    plt.ylabel("Image Count")
-    plt.tight_layout()
+    # Log manifest sizes early. This is especially useful for small quick tests.
+    split_sizes = {name: len(df) for name, df in splits.items()}
+    print(f"EDA manifest row counts: {split_sizes}")
 
-    out_path = Path(save_dir) / "01_class_distribution.png"
-    plt.savefig(out_path, dpi=200)
-    plt.show()
-    print(f"Saved: {out_path}")
+    # 1. Class distribution. Do not attempt a plot when all manifests are empty
+    # or contain no usable class labels (the original failure case).
+    counts_parts = []
+    for split_name, df in splits.items():
+        if not df.empty:
+            part = df[["class_label"]].copy()
+            part["split"] = split_name
+            part["class_label"] = part["class_label"].fillna("").astype(str).str.strip()
+            part = part[part["class_label"] != ""]
+            if not part.empty:
+                counts_parts.append(part)
 
+    if counts_parts:
+        counts = pd.concat(counts_parts, ignore_index=True)
+        pivot = pd.crosstab(counts["class_label"], counts["split"])
+        # Ensure all expected split columns appear, even when a split has 0 rows.
+        pivot = pivot.reindex(columns=["train", "val", "test"], fill_value=0)
+        pivot.to_csv(output_dir / "class_counts_by_split.csv")
+        ax = pivot.plot(kind="bar", figsize=(13, 5))
+        ax.set_title("Class distribution by split")
+        ax.set_ylabel("Images")
+        ax.set_xlabel("Class")
+        plt.tight_layout()
+        plt.savefig(output_dir / "class_distribution.png", dpi=180)
+        plt.close()
+    else:
+        warnings.warn(
+            "Skipping class_distribution.png: all split manifests are empty or "
+            "their class_label values are blank. Check class filtering, local image "
+            "validation, and the generated CSV files."
+        )
+        # Save an explicit empty report so the absence of a chart is documented.
+        pd.DataFrame(columns=["class_label", "train", "val", "test"]).to_csv(
+            output_dir / "class_counts_by_split.csv", index=False
+        )
 
-# --------------------------------------------------
-# 4. Width, Height, Aspect Ratio & Background Brightness
-# --------------------------------------------------
+    # 2. Deterministic sample grid from training images.
+    train = splits["train"]
+    rng = np.random.default_rng(seed)
+    chosen = []
+    if not train.empty:
+        usable_train = train.dropna(subset=["class_label", "image_path"])
+        for _, group in usable_train.groupby("class_label"):
+            n = min(sample_per_class, len(group))
+            if n:
+                indices = rng.choice(group.index.to_numpy(), size=n, replace=False)
+                chosen.extend(train.loc[indices].to_dict("records"))
 
-def plot_image_dimensions_and_brightness(train_df, sample_size=3000, save_dir=EDA_OUT_DIR):
-    sample_df = train_df.sample(n=min(sample_size, len(train_df)), random_state=42)
-    stats = []
-
-    for _, row in sample_df.iterrows():
-        img_path = DATA_DIR / row["image_path"]
-        if not img_path.exists():
-            continue
-
-        with Image.open(img_path) as img:
-            rgb = img.convert("RGB")
-            w, h = rgb.size
-            arr = np.asarray(rgb, dtype=np.float32) / 255.0
-
-            # Sample outer 5px border to inspect background brightness
-            border = np.concatenate([
-                arr[:5, :, :].reshape(-1, 3),
-                arr[-5:, :, :].reshape(-1, 3),
-                arr[:, :5, :].reshape(-1, 3),
-                arr[:, -5:, :].reshape(-1, 3),
-            ], axis=0)
-
-            stats.append({
-                "width": w,
-                "height": h,
-                "aspect_ratio": w / h,
-                "mean_brightness": arr.mean(),
-                "border_brightness": border.mean(),
-            })
-
-    stats_df = pd.DataFrame(stats)
-
-    fig, axes = plt.subplots(1, 3, figsize=(16, 4))
-
-    # Aspect Ratio
-    sns.histplot(stats_df["aspect_ratio"], bins=40, ax=axes[0], color="steelblue")
-    axes[0].axvline(1.0, color="red", linestyle="--", label="Square (1:1)")
-    axes[0].set_title("Aspect Ratio (Width / Height)")
-    axes[0].legend()
-
-    # Width & Height
-    sns.histplot(stats_df["width"], bins=30, ax=axes[1], label="Width", alpha=0.6)
-    sns.histplot(stats_df["height"], bins=30, ax=axes[1], label="Height", alpha=0.6)
-    axes[1].set_title("Width & Height Distributions (px)")
-    axes[1].legend()
-
-    # Background Border Brightness
-    sns.histplot(stats_df["border_brightness"], bins=30, ax=axes[2], color="goldenrod")
-    axes[2].set_title("Border Background Brightness (0=Black, 1=White)")
-
-    plt.tight_layout()
-    out_path = Path(save_dir) / "02_dimensions_and_brightness.png"
-    plt.savefig(out_path, dpi=200)
-    plt.show()
-    print(f"Saved: {out_path}")
-
-    return stats_df
-
-
-# --------------------------------------------------
-# 5. 5 x N Sample Grid per Class
-# --------------------------------------------------
-
-def plot_sample_grid(train_df, n_samples=5, save_dir=EDA_OUT_DIR):
-    classes = sorted(train_df["class_label"].unique())
-    n_classes = len(classes)
-
-    fig, axes = plt.subplots(
-        n_classes,
-        n_samples,
-        figsize=(n_samples * 2.5, n_classes * 2.5)
-    )
-
-    for r, cls in enumerate(classes):
-        cls_subset = train_df[train_df["class_label"] == cls]
-        cls_rows = cls_subset.sample(n=min(n_samples, len(cls_subset)), random_state=42)
-
-        for c, (_, row) in enumerate(cls_rows.iterrows()):
-            ax = axes[r, c] if n_classes > 1 else axes[c]
-            img_path = DATA_DIR / row["image_path"]
-            if img_path.exists():
-                with Image.open(img_path) as img:
-                    ax.imshow(img.convert("RGB"))
+    if chosen:
+        cols = min(sample_per_class, max(1, len(chosen)))
+        rows = int(np.ceil(len(chosen) / cols))
+        fig, axes = plt.subplots(
+            rows, cols, figsize=(cols * 2.4, rows * 3.0), squeeze=False
+        )
+        for ax, row in zip(axes.flat, chosen):
+            path = Path(str(row["image_path"]))
+            path = path if path.is_absolute() else image_root / path
+            try:
+                with Image.open(path) as im:
+                    ax.imshow(im.convert("RGB"))
+                ax.set_title(str(row["class_label"]), fontsize=8)
+            except Exception as exc:
+                ax.text(0.5, 0.5, f"Could not read image\n{exc}", ha="center", va="center")
             ax.axis("off")
-            if c == 0:
-                ax.set_title(cls, fontsize=10, loc="left", fontweight="bold")
+        for ax in axes.flat[len(chosen):]:
+            ax.axis("off")
+        plt.tight_layout()
+        plt.savefig(output_dir / "sample_grid.png", dpi=180)
+        plt.close()
+    else:
+        warnings.warn("Skipping sample_grid.png: no training records are available.")
 
-    plt.tight_layout()
-    out_path = Path(save_dir) / "03_sample_grid_per_class.png"
-    plt.savefig(out_path, dpi=200)
-    plt.show()
-    print(f"Saved: {out_path}")
+    # 3. Image dimensions and aspect ratio. Empty manifests are valid in quick
+    # tests; unreadable paths are skipped and reported by the validation stage.
+    dimensions = []
+    for split_name, df in splits.items():
+        if df.empty:
+            continue
+        usable = df.dropna(subset=["image_path"])
+        sample = usable.sample(
+            n=min(3000, len(usable)), random_state=seed
+        ) if len(usable) else usable
+        for row in sample.to_dict("records"):
+            path = Path(str(row["image_path"]))
+            path = path if path.is_absolute() else image_root / path
+            try:
+                with Image.open(path) as im:
+                    width, height = im.size
+                    if height <= 0:
+                        continue
+                    rgb = np.asarray(im.convert("RGB"))
+                    dimensions.append({
+                        "split": split_name,
+                        "width": width,
+                        "height": height,
+                        "aspect_ratio": width / height,
+                        "border_mean_brightness": float(rgb[0, :, :].mean()),
+                    })
+            except Exception:
+                continue
 
+    if dimensions:
+        dim_df = pd.DataFrame(dimensions)
+        dim_df.to_csv(output_dir / "image_dimensions_sample.csv", index=False)
+        fig, ax = plt.subplots(figsize=(8, 4))
+        ax.hist(dim_df["aspect_ratio"], bins=40)
+        ax.set_title("Image aspect ratio (sampled)")
+        ax.set_xlabel("Width / height")
+        plt.tight_layout()
+        plt.savefig(output_dir / "aspect_ratio.png", dpi=180)
+        plt.close()
+    else:
+        warnings.warn("Skipping image dimension plots: no readable images were found.")
 
-# --------------------------------------------------
-# 6. Duplicates Summary Table
-# --------------------------------------------------
-
-def show_duplicate_table(dup_json_path=SPLIT_DIR / "duplicate_report.json"):
-    dup_path = Path(dup_json_path)
-    if not dup_path.exists():
-        print(f"No duplicate report found at {dup_path}. Run Step 3.2 first or save removed_per_class.")
-        return None
-
-    with open(dup_path, "r", encoding="utf-8") as file:
-        report = json.load(file)
-
-    dup_df = pd.DataFrame.from_dict(
-        report.get("removed_per_class", {}),
-        orient="index",
-        columns=["Duplicates Removed"]
-    ).sort_index()
-    dup_df.loc["TOTAL"] = dup_df["Duplicates Removed"].sum()
-
-    print("\n========== DUPLICATE SUMMARY TABLE ==========")
-    print(dup_df)
-    print("=============================================")
-    return dup_df
-
-
-# --------------------------------------------------
-# 7. Run Complete EDA Pipeline
-# --------------------------------------------------
-
-def run_eda():
-    splits = load_splits()
-    plot_class_distribution(splits)
-    plot_image_dimensions_and_brightness(splits["train"])
-    plot_sample_grid(splits["train"], n_samples=5)
-    show_duplicate_table()
-
-
-if __name__ == "__main__":
-    run_eda()
+    print(f"EDA outputs saved to {output_dir}")
+    return {
+        "split_sizes": split_sizes,
+        "class_count_rows": sum(len(df) for df in counts_parts),
+        "dimension_samples": len(dimensions),
+        "output_dir": str(output_dir),
+    }

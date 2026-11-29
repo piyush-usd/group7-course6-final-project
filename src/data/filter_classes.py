@@ -1,53 +1,38 @@
-
-import json
-
-DATA_PATH = "../../data/"
-
-include_classes = {
-    "Saree",
-    "Lehenga",
-    "women_kurta",
-    "leggings_and_salwar",
-    "palazzo",
-    "dupattas",
-    "blouse",
-    "gowns",
-    "dhoti_pants",
-    "petticoats"
-}
-
-# Convert selected classes to lowercase
-include_classes = {
-    category.strip().lower()
-    for category in include_classes
-}
-
-print("DATA_PATH mapping:", DATA_PATH)
-
-# Load class mapping
-with open(DATA_PATH + "classes.json", "r") as file:
-    class_data = json.load(file)
-
-
-label_idx = {
-    item["category"].strip().lower(): item["id"]
-    for item in class_data["classes"]
+DEFAULT_INCLUDE_CLASSES = {
+    "saree", "lehenga", "women_kurta", "leggings_and_salwars",
+    "palazzos", "dupattas", "blouse", "gowns", "dhoti_pants", "petticoats",
 }
 
 
-def filter_classes(data):
+def filter_classes(records, include_classes=None, class_to_idx=None):
+    """Filter records and attach contiguous label_idx values.
 
-    filtered_data = []
-
-    for item in data:
-
-        category = item.get("class_label", "").strip()
-
-        if category.lower() in include_classes and category.lower() in label_idx:
-            item["label_idx"] = label_idx[category]
-            filtered_data.append(item)
-
-    return filtered_data
-
-
-print("Class mapping:", label_idx)
+    If class_to_idx is omitted, it is created from the supplied records; for a
+    multi-split pipeline always pass the mapping created from train records.
+    """
+    selected = DEFAULT_INCLUDE_CLASSES if include_classes is None else {
+        str(x).strip().lower() for x in include_classes
+    }
+    if class_to_idx is None:
+        class_to_idx = {
+            name: idx for idx, name in enumerate(sorted({
+                str(r.get("class_label", "")).strip().lower() for r in records
+                if str(r.get("class_label", "")).strip().lower() in selected
+            }))
+        }
+    result = []
+    unknown = set()
+    for original in records:
+        row = dict(original)
+        label = str(row.get("class_label", "")).strip().lower()
+        if label not in selected:
+            continue
+        if label not in class_to_idx:
+            unknown.add(label)
+            continue
+        row["class_label"] = label
+        row["label_idx"] = int(class_to_idx[label])
+        result.append(row)
+    if unknown:
+        raise ValueError(f"Selected labels are missing from the training class mapping: {sorted(unknown)}")
+    return result

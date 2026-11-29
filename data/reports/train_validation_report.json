@@ -1,0 +1,10 @@
+{
+  "split": "train",
+  "records_considered": 50,
+  "records_available_after_filter": 68958,
+  "valid_records": 50,
+  "dropped_records": 0,
+  "dropped_per_class": {},
+  "dropped_examples": [],
+  "limit": 50
+}

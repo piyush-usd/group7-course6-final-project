@@ -1,0 +1,69 @@
+{
+  "total_classes": 10,
+  "class_to_idx": {
+    "blouse": 0,
+    "dhoti_pants": 1,
+    "dupattas": 2,
+    "gowns": 3,
+    "leggings_and_salwars": 4,
+    "lehenga": 5,
+    "palazzos": 6,
+    "petticoats": 7,
+    "saree": 8,
+    "women_kurta": 9
+  },
+  "idx_to_class": {
+    "0": "blouse",
+    "1": "dhoti_pants",
+    "2": "dupattas",
+    "3": "gowns",
+    "4": "leggings_and_salwars",
+    "5": "lehenga",
+    "6": "palazzos",
+    "7": "petticoats",
+    "8": "saree",
+    "9": "women_kurta"
+  },
+  "classes": [
+    {
+      "id": 0,
+      "category": "blouse"
+    },
+    {
+      "id": 1,
+      "category": "dhoti_pants"
+    },
+    {
+      "id": 2,
+      "category": "dupattas"
+    },
+    {
+      "id": 3,
+      "category": "gowns"
+    },
+    {
+      "id": 4,
+      "category": "leggings_and_salwars"
+    },
+    {
+      "id": 5,
+      "category": "lehenga"
+    },
+    {
+      "id": 6,
+      "category": "palazzos"
+    },
+    {
+      "id": 7,
+      "category": "petticoats"
+    },
+    {
+      "id": 8,
+      "category": "saree"
+    },
+    {
+      "id": 9,
+      "category": "women_kurta"
+    }
+  ]
+}

@@ -1,63 +1,27 @@
-import json
-from pathlib import Path
+from common import write_json
 
 
-class Fashion:
-    def __init__(self, id, category):
-        self.id = id
-        self.category = category
-
-    def display(self):
-        print("Id:", self.id)
-        print("Category:", self.category)
-
-    def to_dict(self):
-        return {
-            "id": self.id,
-            "category": self.category
-        }
-
-
-def generate_classes_json(
-    input_file="../../data/train_data.json",
-    output_file="../processed/classes.json"
-):
-    input_path = Path(input_file)
-    output_path = Path(output_file)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-
-    classes = set()
-
-    with open(input_path, "r", encoding="utf-8") as file:
-        for line in file:
-            line = line.strip()
-
-            if not line:
-                continue
-
-            item = json.loads(line)
-
-            if "class_label" in item:
-                classes.add(item["class_label"])
-
-    print("Available Classes:")
-
-    fashion_classes = []
-
-    for index, class_name in enumerate(sorted(classes), start=1):
-        fashion = Fashion(index, class_name.strip())
-        fashion_classes.append(fashion)
-        fashion.display()
-
-    print(f"\nTotal classes: {len(classes)}")
-
-    json_data = {
-        "total_classes": len(fashion_classes),
-        "classes": [fashion.to_dict() for fashion in fashion_classes]
+def generate_classes_json(train_records, output_file, include_classes=None):
+    """Create a deterministic zero-based class mapping from training labels."""
+    selected = None if include_classes is None else {str(x).strip().lower() for x in include_classes}
+    labels = {
+        str(row.get("class_label", "")).strip().lower()
+        for row in train_records
+        if str(row.get("class_label", "")).strip()
     }
-
-    with open(output_path, "w", encoding="utf-8") as file:
-        json.dump(json_data, file, indent=4, ensure_ascii=False)
-
-    print(f"\nJSON file created successfully: {output_path}\n")
-    return json_data
+    if selected is not None:
+        labels &= selected
+    classes = sorted(labels)
+    if not classes:
+        raise ValueError("No selected classes were found in the training JSONL file.")
+    class_to_idx = {name: idx for idx, name in enumerate(classes)}
+    payload = {
+        "total_classes": len(classes),
+        "class_to_idx": class_to_idx,
+        "idx_to_class": {str(idx): name for name, idx in class_to_idx.items()},
+        # Keep a list representation for compatibility with older consumers.
+        "classes": [{"id": idx, "category": name} for name, idx in class_to_idx.items()],
+    }
+    write_json(output_file, payload)
+    print(f"Created {output_file} with {len(classes)} zero-based classes")
+    return payload

@@ -1,0 +1,12 @@
+{
+  "threshold_hamming": 4,
+  "train_before": 50,
+  "train_removed": 1,
+  "train_after": 49,
+  "val_unchanged": 20,
+  "test_unchanged": 30,
+  "removed_per_class": {
+    "saree": 1
+  },
+  "method": "5-band candidate index + exact XOR/popcount verification"
+}

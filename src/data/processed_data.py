@@ -1,79 +1,68 @@
-
+"""End-to-end E1 data pipeline. Configure roots and optional per-split limits here."""
 from pathlib import Path
-
-from load_dataset import load_json
-from filter_classes import filter_classes
+import json
+import shutil
+from common import DEFAULT_DATA_DIR, DEFAULT_SPLIT_DIR, read_jsonl, write_json
+from create_classes import generate_classes_json
+from filter_classes import DEFAULT_INCLUDE_CLASSES, filter_classes
 from validate_and_download_images import process_split
 from create_csvs import build_split_csv
-from create_classes import generate_classes_json
 from remove_duplicates import deduplicate_train_split
 from resize_dataset import build_resized_dataset
 from eda_analysis import run_eda
-from dataset_transform import get_dataloader, get_class_weights, generate_contour_comparison
-
-DATA_PATH = Path("../../data")
-SPLIT_PATH = DATA_PATH / "splits"
-
-SPLIT_PATH.mkdir(parents=True, exist_ok=True)
-
-# Generate classes.json first
-generate_classes_json(
-    input_file=DATA_PATH / "train_data.json",
-    output_file=DATA_PATH/"classes.json"
-)
-
-# Load datasets
-train_data = load_json(DATA_PATH / "train_data.json")
-val_data = load_json(DATA_PATH / "val_data.json")
-test_data = load_json(DATA_PATH / "test_data.json")
-
-print("Train records>>>>>>>>>>>>>>>>>>>>:", len(train_data))
-print("Validation records>>>>>>>>>>>>>>>>>>>:", len(val_data))
-print("Test records:>>>>>>>>>>>>>>>>>>>", len(test_data))
+from dataset_transform import generate_contour_comparison
 
 
-# Filter selected classes
-train_data = filter_classes(train_data)
-val_data = filter_classes(val_data)
-test_data = filter_classes(test_data)
+def run_pipeline(source_root=DEFAULT_DATA_DIR, output_data_root=None,
+                 limits=None, include_classes=None, max_side=256,
+                 run_eda_after=True, duplicate_threshold=4):
+    """Build the complete pipeline.
 
-print("Train records>>>>>>****After Filter*******>>>>>>>>>>>>>>:", len(train_data))
-print("Validation records>>>>>>>******After Filter*****>>>>>>>>>>>>:", len(val_data))
-print("Test records:>>>>>>>>>******After Filter*****>>>>>>>>>>", len(test_data))
+    limits=None means all records for every split. For a quick test pass,
+    use limits={"train": 50, "val": 20, "test": 30}. Missing keys also mean all.
+    Limits are applied after class filtering and before image validation.
+    """
+    source_root = Path(source_root)
+    output_data_root = Path(output_data_root or source_root)
+    split_dir = output_data_root / "splits"
+    report_dir = output_data_root / "reports"
+    cache_dir = output_data_root / "cache" / "phash"
+    split_dir.mkdir(parents=True, exist_ok=True)
+    selected = DEFAULT_INCLUDE_CLASSES if include_classes is None else {x.lower() for x in include_classes}
 
-# Validate images and download
-train_data = process_split(train_data, "train",50)
-val_data = process_split(val_data, "val",20)
-test_data = process_split(test_data, "test",30)
+    raw = {s: read_jsonl(source_root / f"{s}_data.json") for s in ("train", "val", "test")}
+    print("Raw split sizes:", {k: len(v) for k, v in raw.items()})
+    classes_payload = generate_classes_json(raw["train"], output_data_root / "classes.json", selected)
+    class_to_idx = classes_payload["class_to_idx"]
 
-print("Train records>>>>>>***After Validate and download Image***>>>>=========:", len(train_data))
-print("Validation records>>>>>>>****After Validate and download Image***>>>>>>>>=======:", len(val_data))
-print("Test records:>>>>>>>>>**After Validate and download  Image**>>>>>========", len(test_data))
+    for split in ("train", "val", "test"):
+        filtered = filter_classes(raw[split], selected, class_to_idx)
+        limit = None if limits is None else limits.get(split)
+        valid = process_split(filtered, split, limit=limit, data_root=source_root,
+                              report_dir=report_dir)
+        build_split_csv(valid, split, split_dir=split_dir)
 
-# Create CSV files
-build_split_csv(train_data, "train")
-build_split_csv(val_data, "val")
-build_split_csv(test_data, "test")
+    deduplicate_train_split(threshold=duplicate_threshold, split_dir=split_dir,
+                            data_root=source_root, cache_dir=cache_dir, report_dir=report_dir)
 
-print("\nAll dataset splits created successfully!")
+    optimized_root = output_data_root / "dataset_256"
+    build_resized_dataset(max_side=max_side, split_dir=split_dir,
+                          source_root=source_root, output_root=optimized_root)
+    if run_eda_after:
+        run_eda(split_dir=optimized_root / "splits", image_root=optimized_root,
+                output_dir=report_dir / "eda")
+        generate_contour_comparison(csv_path=optimized_root / "splits" / "train.csv",
+                                    out_path=report_dir / "eda" / "contour_crop_before_after.png",
+                                    n_samples=5, root_dir=optimized_root)
+    print("\nPipeline completed.")
+    print(f"Original data root : {source_root}")
+    print(f"Optimized data root: {optimized_root}")
+    print(f"Optimized splits   : {optimized_root / 'splits'}")
+    return optimized_root
 
 
-deduplicate_train_split(threshold=4, chunk_size=512)
-
-build_resized_dataset(max_side=256)
-print("\nAll Image resized dataset created successfully!")
-
-run_eda()
-
-print("\nEDA created successfully!")
-
-# 1. Generate before/after figure (Step 3.7 deliverable)
-generate_contour_comparison(n_samples=5)
-
-# 2. Get class weights for CrossEntropyLoss (Step 3.5)
-weights = get_class_weights()
-
-# 3. Load a batch with contour cropping enabled (Step 3.6)
-train_loader = get_dataloader("train", batch_size=64, train=True, subset=50, crop=True, num_workers=0 )
-images, labels = next(iter(train_loader))
-print("Batch shape:", images.shape, "| Labels shape:", labels.shape)
+if __name__ == "__main__":
+    # For a quick smoke test, uncomment the next line:
+    run_pipeline(limits={"train": 50, "val": 20, "test": 30})
+    # Full dataset run (default):
+    # run_pipeline(limits=None)
