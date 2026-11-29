@@ -1,2 +1,11 @@
 class_label,train,val,test
-saree,49,20,30
+blouse,262,30,50
+dhoti_pants,117,30,50
+dupattas,190,30,50
+gowns,145,30,50
+leggings_and_salwars,220,30,50
+lehenga,105,19,41
+palazzos,83,23,44
+petticoats,108,24,43
+saree,304,30,50
+women_kurta,338,30,50
