@@ -1,0 +1,51 @@
+seed: 42
+image_size: 224
+dataset_root: data/dataset_256
+results_dir: results
+num_workers: 2
+batch_size: 64
+
+include_classes:
+  - blouse
+  - dhoti_pants
+  - dupattas
+  - gowns
+  - leggings_and_salwars
+  - lehenga
+  - palazzos
+  - petticoats
+  - saree
+  - women_kurta
+
+training:
+  small_cnn:
+    name: small_cnn
+    epochs: 20
+    lr: 1.0e-3
+    weight_decay: 1.0e-4
+    label_smoothing: 0.1
+    patience: 5
+
+  resnet50_stage1:
+    name: resnet50_stage1
+    epochs: 3
+    head_lr: 1.0e-3
+    backbone_lr: 0.0
+    weight_decay: 1.0e-4
+    label_smoothing: 0.1
+    patience: 3
+
+  resnet50_stage2:
+    name: resnet50_stage2
+    epochs: 12
+    head_lr: 3.0e-4
+    backbone_lr: 3.0e-5
+    weight_decay: 1.0e-4
+    label_smoothing: 0.1
+    patience: 4
+
+tuning:
+  lrs: [3.0e-4, 1.0e-4, 3.0e-5]
+  augmentations: [light, standard]
+  epochs: 5
+  patience: 3

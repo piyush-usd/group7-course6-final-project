@@ -7,7 +7,10 @@ import torch
 import torchvision.transforms as T
 from PIL import Image, ImageOps
 from torch.utils.data import Dataset, DataLoader
-from common import DEFAULT_DATA_DIR, DEFAULT_SPLIT_DIR
+try:
+    from .common import DEFAULT_DATA_DIR, DEFAULT_SPLIT_DIR
+except ImportError:
+    from common import DEFAULT_DATA_DIR, DEFAULT_SPLIT_DIR
 import matplotlib.pyplot as plt
 
 MEAN, STD = (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)
@@ -18,7 +21,7 @@ class LetterboxResize:
         self.size, self.fill = int(size), fill
     def __call__(self, img):
         img = img.convert("RGB")
-        contained = ImageOps.contain(img, (self.size, self.size), method=Image.Resampling.LANCZOS)
+        contained = ImageOps.contain(img, (self.size, self.size), method=Image.Resampling.BILINEAR)
         canvas = Image.new("RGB", (self.size, self.size), self.fill)
         canvas.paste(contained, ((self.size - contained.width)//2, (self.size - contained.height)//2))
         return canvas
@@ -31,6 +34,7 @@ train_tf = T.Compose([
     T.ToTensor(), T.Normalize(MEAN, STD),
 ])
 eval_tf = T.Compose([LetterboxResize(224), T.ToTensor(), T.Normalize(MEAN, STD)])
+uint8_tf = T.Compose([LetterboxResize(224), T.PILToTensor()])
 
 
 def get_class_weights(train_csv=None, num_classes=None):
@@ -142,13 +146,16 @@ class GarmentDataset(Dataset):
 
 def get_dataloader(split, batch_size=64, train=False, subset=None, crop=False,
                    num_workers=2, split_dir=DEFAULT_SPLIT_DIR, root_dir=DEFAULT_DATA_DIR,
-                   pin_memory=None, drop_last=False):
+                   pin_memory=None, drop_last=False, gpu_aug=False):
     if split not in {"train", "val", "test"}:
         raise ValueError("split must be one of: train, val, test")
     csv_path = Path(split_dir) / f"{split}.csv"
-    dataset = GarmentDataset(csv_path, train_tf if train else eval_tf, subset,
+    tf = uint8_tf if gpu_aug else (train_tf if train else eval_tf)
+    dataset = GarmentDataset(csv_path, tf, subset,
                               contour_crop_pil if crop else None, root_dir)
     return DataLoader(dataset, batch_size=batch_size, shuffle=bool(train and split == "train"),
                       num_workers=num_workers,
                       pin_memory=torch.cuda.is_available() if pin_memory is None else pin_memory,
+                      persistent_workers=num_workers > 0,
+                      prefetch_factor=4 if num_workers > 0 else None,
                       drop_last=drop_last)
