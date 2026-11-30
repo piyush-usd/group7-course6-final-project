@@ -1,12 +1,20 @@
 {
   "threshold_hamming": 4,
-  "train_before": 50,
-  "train_removed": 1,
-  "train_after": 49,
-  "val_unchanged": 20,
-  "test_unchanged": 30,
+  "train_before": 1915,
+  "train_removed": 43,
+  "train_after": 1872,
+  "val_unchanged": 276,
+  "test_unchanged": 478,
   "removed_per_class": {
-    "saree": 1
+    "blouse": 4,
+    "dhoti_pants": 4,
+    "dupattas": 1,
+    "gowns": 6,
+    "leggings_and_salwars": 5,
+    "lehenga": 4,
+    "petticoats": 10,
+    "saree": 8,
+    "women_kurta": 1
   },
   "method": "5-band candidate index + exact XOR/popcount verification"
 }

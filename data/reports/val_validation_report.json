@@ -1,10 +1,159 @@
 {
   "split": "val",
-  "records_considered": 20,
-  "records_available_after_filter": 5000,
-  "valid_records": 20,
-  "dropped_records": 0,
-  "dropped_per_class": {},
-  "dropped_examples": [],
-  "limit": 20
+  "records_considered": 300,
+  "records_available_after_filter": 300,
+  "valid_records": 276,
+  "dropped_records": 24,
+  "dropped_per_class": {
+    "lehenga": 11,
+    "palazzos": 7,
+    "petticoats": 6
+  },
+  "dropped_examples": [
+    {
+      "image_path": "images/val/5988.jpg",
+      "image_url": "https://img6.craftsvilla.com/image/upload/w_300,h_450/C/V/CV-37128-MCLOR50750004490-1614843767-Craftsvilla_1.jpg",
+      "class_label": "palazzos",
+      "reason": "download_failed: HTTPSConnectionPool(host='img6.craftsvilla.com', port=443): Max retries exceeded with url: /image/upload/w_300,h_450/C/V/CV-37128-MCLOR50750004490-1614843767-Craftsvilla_1.jpg (Caused by NameResolutionError(\"HTTPSConnection(host='img6.craftsvilla.com', port=443): Failed to resolve 'img6.craftsvilla.com' ([Errno 8] nodename nor servname provided, or not known)\"))"
+    },
+    {
+      "image_path": "images/val/3775.jpg",
+      "image_url": "N/A",
+      "class_label": "lehenga",
+      "reason": "download_failed: Invalid URL 'N/A': No scheme supplied. Perhaps you meant https://N/A?"
+    },
+    {
+      "image_path": "images/val/3570.jpg",
+      "image_url": "N/A",
+      "class_label": "lehenga",
+      "reason": "download_failed: Invalid URL 'N/A': No scheme supplied. Perhaps you meant https://N/A?"
+    },
+    {
+      "image_path": "images/val/3821.jpg",
+      "image_url": "N/A",
+      "class_label": "lehenga",
+      "reason": "download_failed: Invalid URL 'N/A': No scheme supplied. Perhaps you meant https://N/A?"
+    },
+    {
+      "image_path": "images/val/6259.jpg",
+      "image_url": "N/A",
+      "class_label": "petticoats",
+      "reason": "download_failed: Invalid URL 'N/A': No scheme supplied. Perhaps you meant https://N/A?"
+    },
+    {
+      "image_path": "images/val/5890.jpeg",
+      "image_url": "N/A",
+      "class_label": "palazzos",
+      "reason": "download_failed: Invalid URL 'N/A': No scheme supplied. Perhaps you meant https://N/A?"
+    },
+    {
+      "image_path": "images/val/5505.jpg",
+      "image_url": "N/A",
+      "class_label": "palazzos",
+      "reason": "download_failed: Invalid URL 'N/A': No scheme supplied. Perhaps you meant https://N/A?"
+    },
+    {
+      "image_path": "images/val/6009.jpeg",
+      "image_url": "N/A",
+      "class_label": "petticoats",
+      "reason": "download_failed: Invalid URL 'N/A': No scheme supplied. Perhaps you meant https://N/A?"
+    },
+    {
+      "image_path": "images/val/3798.jpg",
+      "image_url": "N/A",
+      "class_label": "lehenga",
+      "reason": "download_failed: Invalid URL 'N/A': No scheme supplied. Perhaps you meant https://N/A?"
+    },
+    {
+      "image_path": "images/val/3805.jpeg",
+      "image_url": "https://assets0.mirraw.com/images/8045235/MRC107_1_long.jpg?1592003562",
+      "class_label": "lehenga",
+      "reason": "download_failed: 403 Client Error: Forbidden for url: https://assets0.mirraw.com/images/8045235/MRC107_1_long.jpg?1592003562"
+    },
+    {
+      "image_path": "images/val/3940.jpg",
+      "image_url": "N/A",
+      "class_label": "lehenga",
+      "reason": "download_failed: Invalid URL 'N/A': No scheme supplied. Perhaps you meant https://N/A?"
+    },
+    {
+      "image_path": "images/val/3697.jpg",
+      "image_url": "N/A",
+      "class_label": "lehenga",
+      "reason": "download_failed: Invalid URL 'N/A': No scheme supplied. Perhaps you meant https://N/A?"
+    },
+    {
+      "image_path": "images/val/3905.jpeg",
+      "image_url": "N/A",
+      "class_label": "lehenga",
+      "reason": "download_failed: Invalid URL 'N/A': No scheme supplied. Perhaps you meant https://N/A?"
+    },
+    {
+      "image_path": "images/val/5828.jpg",
+      "image_url": "N/A",
+      "class_label": "palazzos",
+      "reason": "download_failed: Invalid URL 'N/A': No scheme supplied. Perhaps you meant https://N/A?"
+    },
+    {
+      "image_path": "images/val/3634.jpeg",
+      "image_url": "N/A",
+      "class_label": "lehenga",
+      "reason": "download_failed: Invalid URL 'N/A': No scheme supplied. Perhaps you meant https://N/A?"
+    },
+    {
+      "image_path": "images/val/5634.jpeg",
+      "image_url": "N/A",
+      "class_label": "palazzos",
+      "reason": "download_failed: Invalid URL 'N/A': No scheme supplied. Perhaps you meant https://N/A?"
+    },
+    {
+      "image_path": "images/val/3695.jpg",
+      "image_url": "N/A",
+      "class_label": "lehenga",
+      "reason": "download_failed: Invalid URL 'N/A': No scheme supplied. Perhaps you meant https://N/A?"
+    },
+    {
+      "image_path": "images/val/6000.jpeg",
+      "image_url": "N/A",
+      "class_label": "petticoats",
+      "reason": "download_failed: Invalid URL 'N/A': No scheme supplied. Perhaps you meant https://N/A?"
+    },
+    {
+      "image_path": "images/val/6445.jpeg",
+      "image_url": "N/A",
+      "class_label": "petticoats",
+      "reason": "download_failed: Invalid URL 'N/A': No scheme supplied. Perhaps you meant https://N/A?"
+    },
+    {
+      "image_path": "images/val/6488.jpg",
+      "image_url": "N/A",
+      "class_label": "petticoats",
+      "reason": "download_failed: Invalid URL 'N/A': No scheme supplied. Perhaps you meant https://N/A?"
+    },
+    {
+      "image_path": "images/val/6271.jpeg",
+      "image_url": "N/A",
+      "class_label": "petticoats",
+      "reason": "download_failed: Invalid URL 'N/A': No scheme supplied. Perhaps you meant https://N/A?"
+    },
+    {
+      "image_path": "images/val/5628.jpeg",
+      "image_url": "N/A",
+      "class_label": "palazzos",
+      "reason": "download_failed: Invalid URL 'N/A': No scheme supplied. Perhaps you meant https://N/A?"
+    },
+    {
+      "image_path": "images/val/5756.jpeg",
+      "image_url": "N/A",
+      "class_label": "palazzos",
+      "reason": "download_failed: Invalid URL 'N/A': No scheme supplied. Perhaps you meant https://N/A?"
+    },
+    {
+      "image_path": "images/val/3578.jpg",
+      "image_url": "N/A",
+      "class_label": "lehenga",
+      "reason": "download_failed: Invalid URL 'N/A': No scheme supplied. Perhaps you meant https://N/A?"
+    }
+  ],
+  "limit": null
 }
