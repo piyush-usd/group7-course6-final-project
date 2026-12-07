@@ -44,6 +44,21 @@ training:
     label_smoothing: 0.1
     patience: 4
 
+  efficientnet_b0_stage1:
+    epochs: 2
+    head_lr: 1.0e-3
+    weight_decay: 1.0e-4
+    label_smoothing: 0.1
+    patience: 2
+
+  efficientnet_b0_stage2:
+    epochs: 10
+    head_lr: 3.0e-4
+    backbone_lr: 1.0e-4
+    weight_decay: 1.0e-4
+    label_smoothing: 0.1
+    patience: 4
+
 tuning:
   lrs: [3.0e-4, 1.0e-4, 3.0e-5]
   augmentations: [light, standard]
