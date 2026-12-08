@@ -136,3 +136,18 @@ def test_two_stage_training_then_final_run(tmp_path):
     assert list(out) == ["efficientnet_b0"]  # the others have no checkpoint and are skipped
     saved = json.loads((tmp_path / "efficientnet_b0" / "metrics.json").read_text())
     assert saved["train_time_sec"] > 0 and saved["params"] > 4_000_000
+
+
+# ---------- Colab data helper (no downloads) ----------
+
+def test_find_dataset_root_handles_zip_layouts(tmp_path):
+    from src.data.colab_data import find_dataset_root, prepare_dataset
+
+    assert find_dataset_root(tmp_path / "missing") is None
+    root = tmp_path / "vm" / "dataset" / "dataset_256"
+    (root / "splits").mkdir(parents=True)
+    (root / "images").mkdir()
+    (root / "splits" / "train.csv").write_text("image_path,label_idx\n")
+    assert find_dataset_root(tmp_path / "vm") == root
+    # already on the VM -> reused, nothing downloaded
+    assert prepare_dataset(tmp_path / "drive", ROOT, work_dir=tmp_path / "vm") == root

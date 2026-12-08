@@ -70,3 +70,8 @@ Thumbs.db
 credentials.json
 service-account.json
 secrets.json
+
+# Model outputs: checkpoints are too large for git; raw Drive downloads
+*.pt
+additional_files/
+results/_sample_check/

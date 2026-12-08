@@ -189,12 +189,15 @@ CHECKPOINTS = {
 }
 
 
-def evaluate_checkpoints(test_loader, class_names, results_dir="results", models=None, device=None):
+def evaluate_checkpoints(test_loader, class_names, results_dir="results", models=None, device=None,
+                         out_dir=None):
     """The single test-set run: load each best.pt under results_dir, score it, save metrics.json.
 
-    Missing checkpoints are skipped with a message, so this also runs on a partial results folder.
+    Outputs go to out_dir (default: results_dir). Missing checkpoints are skipped with a
+    message, so this also runs on a partial results folder.
     """
     results_dir = Path(results_dir)
+    out_dir = Path(out_dir or results_dir)
     device = device or get_device()
     out = {}
     for name in models or CHECKPOINTS:
@@ -204,7 +207,7 @@ def evaluate_checkpoints(test_loader, class_names, results_dir="results", models
             print(f"[skip] {name}: no checkpoint at {ckpt}")
             continue
         model = load_checkpoint(arch, ckpt, len(class_names), device)
-        out[name] = evaluate_model(model, test_loader, name, class_names, results_dir,
+        out[name] = evaluate_model(model, test_loader, name, class_names, out_dir,
                                    history_paths=[results_dir / s / "history.csv" for s in stages],
                                    device=device)
         print(f"{name:16s} acc={out[name]['accuracy']:.4f}  macro_f1={out[name]['macro_f1']:.4f}")
