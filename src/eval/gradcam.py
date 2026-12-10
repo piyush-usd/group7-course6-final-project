@@ -13,6 +13,7 @@ import torch
 from PIL import Image
 
 from src.data.dataset_transform import MEAN, STD, LetterboxResize
+from src.eval.report import display_name
 
 
 def _efficientnet_layer(m):
@@ -85,7 +86,7 @@ def gradcam_grid(models, examples, class_names, root_dir, out_path=None, device=
             heat, probs = gradcam(model, name, x, device)
             pred = int(probs[0].argmax())
             axes[r, c].imshow(overlay(rgb, heat[0]))
-            axes[r, c].set_title(f"{name}\n{class_names[pred]} ({probs[0, pred]:.2f})", fontsize=8,
+            axes[r, c].set_title(f"{display_name(name)}\n{class_names[pred]} ({probs[0, pred]:.2f})", fontsize=8,
                                  color="tab:green" if pred == row.y_true else "tab:red")
     for ax in axes.ravel():
         ax.axis("off")
