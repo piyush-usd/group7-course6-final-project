@@ -1,0 +1,10 @@
+model,true,predicted,count,share of true class
+Small CNN,gowns,women kurta,118,23.6%
+Small CNN,dupattas,women kurta,57,11.4%
+Small CNN,leggings and salwars,palazzos,57,11.4%
+ResNet-50,gowns,women kurta,96,19.2%
+ResNet-50,leggings and salwars,palazzos,64,12.8%
+ResNet-50,women kurta,gowns,64,12.8%
+EfficientNet-B0,gowns,women kurta,115,23.0%
+EfficientNet-B0,leggings and salwars,palazzos,38,7.6%
+EfficientNet-B0,women kurta,gowns,37,7.4%

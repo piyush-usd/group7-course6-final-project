@@ -1,5 +1,7 @@
 # Notebooks
 
+The final report notebook is [`Project_Notebook_Group7.ipynb`](../Project_Notebook_Group7.ipynb) in the repo root: the whole project in one file (code, outputs, glossary, links), runnable in Colab on a CPU. The APA report and a PDF of that notebook are in [`report/`](../report).
+
 | Notebook | Where | What it does |
 |---|---|---|
 | `indofashion_full_pipeline.ipynb` | local | Data pipeline, SVM, SmallCNN, ResNet-50, tuning (E1 + E2) |

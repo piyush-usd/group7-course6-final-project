@@ -1,0 +1,4 @@
+split,records,missing_url,download_failed,valid,dedup_removed,final
+train,68958,2934,66,65958,7201,58757
+val,5000,310,10,4680,0,4680
+test,5000,290,6,4704,0,4704

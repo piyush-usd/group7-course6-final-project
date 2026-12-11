@@ -1,0 +1,4 @@
+comparison,macro-F1 gain,95% CI,only first right,only second right,McNemar p
+EfficientNet-B0 vs ResNet-50,0.025,"[+0.016, +0.033]",278,159,1.7e-08
+EfficientNet-B0 vs Small CNN,0.035,"[+0.026, +0.044]",317,151,2.4e-14
+ResNet-50 vs Small CNN,0.01,"[+0.001, +0.019]",243,196,2.8e-02

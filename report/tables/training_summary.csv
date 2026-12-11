@@ -1,0 +1,4 @@
+model,stages,epochs run,best epoch (final stage),best val accuracy,best val macro-F1,train time (min)
+Small CNN,1,20,20,0.8372,0.8409,48.7
+ResNet-50,2,15,10,0.8481,0.8508,44.8
+EfficientNet-B0,2,12,7,0.8729,0.876,38.3
